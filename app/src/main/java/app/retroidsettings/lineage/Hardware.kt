@@ -145,7 +145,7 @@ object Daemon {
         val cpu = if (tdp == TdpProfile.CUSTOM) p.cpuPct else tdp.cpuPct
         val gpu = if (tdp == TdpProfile.CUSTOM) p.gpuPct else tdp.gpuPct
         return listOf(
-            "MODE=${p.fanMode.name}", "LEVEL=${p.fanLevel}", "TARGET=${p.targetTemp}", "SAFETY=${p.safetyTemp}",
+            "MODE=${p.fanMode.name}", "LEVEL=${p.fanLevel}", "TARGET=${p.targetTemp}", "SAFETY=${p.safetyTemp}", "SAFETYON=${if (p.safetyOn) 1 else 0}",
             "SMOOTH=${p.smoothness}", "CPU_PCT=$cpu", "GPU_PCT=$gpu", "REASSERT=${if (tdp == TdpProfile.NONE) 0 else 1}",
             "AUTOAPPS=${if (p.autoNewApps && p.forcedEnabled) 1 else 0}", "EXCLUDE=${q(p.excludedApps.joinToString(" "))}",
             "SLEEPSAVE=${if (p.sleepSave) 1 else 0}", "BATLED=${p.batteryLed.ordinal}",

@@ -6,7 +6,7 @@
 
 **Use a Retroid Pocket 6 running LineageOS 24 the way the stock Retroid firmware works**
 
-![version](https://img.shields.io/badge/version-0.1.1-6750A4)
+![version](https://img.shields.io/badge/version-0.1.2-6750A4)
 ![device](https://img.shields.io/badge/device-Retroid%20Pocket%206-1f6feb)
 ![os](https://img.shields.io/badge/LineageOS-24%20(Android%2017)-167C80)
 
@@ -28,14 +28,14 @@ Retroid Settings brings those back so the device feels like the stock firmware a
 | | Feature | What it does |
 |---|---|---|
 | 🌡️ | **Temperature** | Live CPU, GPU and battery temperatures with the current fan step |
-| ⚡ | **TDP** | Max / Low / Mid / High / Custom (CPU and GPU clock caps) |
+| ⚡ | **TDP** | System / Low / Mid / High / Manual (CPU and GPU clock caps) |
 | 🌙 | **Screen-off power saving** | CPU/GPU capped at 50 % and fan off while the screen is off, restored when it turns on |
-| 🌀 | **Fan** | System / Smooth / Manual / Target temperature; averaged temperature and step-by-step changes, full speed above the safety temperature |
+| 🌀 | **Fan** | System / Smooth / Manual / Hold temp; averaged temperature and step-by-step changes, optional full speed above the safety temperature (off by default) |
 | 🧠 | **Memory** | Usage, zRAM and the system-reserved part, plus the top processes |
-| 🔋 | **Battery** | Health, capacity (6,000 mAh rated), cycle count, charging power, and an optional stick LED battery-level display (off / always / while charging) |
+| 🔋 | **Battery** | Health, capacity (6,000 mAh rated), cycle count, charging power, and an optional stick LED battery-level display (off / while charging / always) |
 | 🖥️ | **Forced full screen** | Portrait-only and fixed-ratio apps run full screen in landscape; newly installed apps are included automatically, with per-app opt-out |
 | 🔄 | **Rotation** | Lock landscape / Auto-rotate (system) / Auto-rotate (fix), which corrects LineageOS's 90° sensor offset |
-| 🔍 | **Display density** | Default or Tablet (288 dpi) for a stock-like centred home screen and a 6-slot dock; lock screen date moved to the top-left corner |
+| 🔍 | **Display density** | System or Tablet (288 dpi) for a stock-like centred home screen and a 6-slot dock; lock screen date moved to the top-left corner |
 | 🎮 | **Controller** | Button, stick and trigger test; stick and trigger calibration so a full press reads 100 % |
 | 🧩 | **Quick Settings tiles** | See below |
 | 🌐 | **Languages** | English and Korean |
@@ -46,11 +46,11 @@ Tap to change, **long-press** to open the matching card (or the system setting).
 
 | Tile | Tap | Long-press |
 |---|---|---|
-| TDP | Max → Low → Mid → High | TDP card |
-| Fan | System → Smooth → Manual → Target | Fan card |
+| TDP | System → Low → Mid → High | TDP card |
+| Fan | System → Smooth → Manual → Hold temp | Fan card |
 | Forced full screen | On / Off | Full-screen card |
-| Display density | Default ↔ Tablet | Density card |
-| Rotation | Landscape → Auto-rotate → Auto-rotate (fix) → Portrait → Portrait (reversed) | Full-screen card |
+| Display density | System ↔ Tablet | Density card |
+| Rotation | Lock landscape → Auto-rotate → Auto-rotate (fix) → Portrait → Portrait (reversed) | Full-screen card |
 | Controller layout | Xbox ↔ Nintendo | Gamepad settings |
 | Refresh rate | 60 Hz ↔ 120 Hz | Display settings |
 
@@ -158,14 +158,14 @@ LineageOS에 이미 있는 설정(컨트롤러 배열, 트리거 방식, 조명,
 | | 기능 | 설명 |
 |---|---|---|
 | 🌡️ | **온도** | CPU · GPU · 배터리 온도와 현재 팬 단계를 실시간 표시 |
-| ⚡ | **TDP** | 무제한 / 절전 / 균형 / 성능 / 사용자(CPU·GPU 최대 클럭 %) |
+| ⚡ | **TDP** | 시스템 / 절전 / 균형 / 성능 / 수동(CPU·GPU 최대 클럭 %) |
 | 🌙 | **화면 꺼지면 절전** | 화면이 꺼지면 CPU/GPU 50% 제한 · 팬 끄기, 켜면 즉시 복구 |
-| 🌀 | **팬** | 시스템 / 부드럽게 / 수동 / 목표 온도<br>평균 온도와 단계별 변화로 팬이 들쭉날쭉하지 않음<br>안전 온도에서는 무조건 최대 |
+| 🌀 | **팬** | 시스템 / 부드럽게 / 수동 / 온도 유지<br>평균 온도와 단계별 변화로 팬이 들쭉날쭉하지 않음<br>안전 온도를 켜면(기본 꺼짐) 그 온도에서 무조건 최대 |
 | 🧠 | **메모리** | 사용량, zRAM, 시스템 예약 영역과 많이 쓰는 프로세스 |
-| 🔋 | **배터리** | 건강도, 실제 용량(6,000 mAh 기준), 충전 횟수, 충전 전력<br>스틱 LED 배터리 표시(끄기 / 항상 / 충전 중) |
+| 🔋 | **배터리** | 건강도, 실제 용량(6,000 mAh 기준), 충전 횟수, 충전 전력<br>스틱 LED 배터리 표시(끄기 / 충전 중 / 항상) |
 | 🖥️ | **강제 전체 화면** | 세로 전용 앱·고정 비율 앱도 가로 전체 화면으로<br>새로 설치한 앱도 자동 적용, 앱별 제외 가능 |
 | 🔄 | **화면 방향** | 가로 고정 / 자동 회전(시스템) / 자동 회전(보정)<br>보정: LineageOS의 90° 센서 어긋남을 앱이 보정 |
-| 🔍 | **화면 밀도** | 기본 / 태블릿(288 dpi)<br>순정처럼 대칭인 홈 화면과 6칸 독, 잠금화면 날짜를 왼쪽 위로 |
+| 🔍 | **화면 밀도** | 시스템 / 태블릿(288 dpi)<br>순정처럼 대칭인 홈 화면과 6칸 독, 잠금화면 날짜를 왼쪽 위로 |
 | 🎮 | **컨트롤러** | 버튼·스틱·트리거 입력 테스트<br>끝까지 누르면 100%가 되도록 스틱·트리거 캘리브레이션 |
 | 🧩 | **빠른 설정 타일** | 아래 표 참고 |
 | 🌐 | **언어** | 한국어, 영어 |
@@ -176,11 +176,11 @@ LineageOS에 이미 있는 설정(컨트롤러 배열, 트리거 방식, 조명,
 
 | 타일 | 탭 | 길게 누르기 |
 |---|---|---|
-| TDP | 무제한 → 절전 → 균형 → 성능 | TDP 카드 |
-| 팬 | 시스템 → 부드럽게 → 수동 → 목표 온도 | 팬 카드 |
+| TDP | 시스템 → 절전 → 균형 → 성능 | TDP 카드 |
+| 팬 | 시스템 → 부드럽게 → 수동 → 온도 유지 | 팬 카드 |
 | 강제 전체 화면 | 켜기 / 끄기 | 전체 화면 카드 |
-| 화면 밀도 | 기본 ↔ 태블릿 | 밀도 카드 |
-| 화면 방향 | 가로 → 자동 회전 → 자동 회전(보정) → 세로 → 세로(반대) | 전체 화면 카드 |
+| 화면 밀도 | 시스템 ↔ 태블릿 | 밀도 카드 |
+| 화면 방향 | 가로 고정 → 자동 회전 → 자동 회전(보정) → 세로 → 세로(반대) | 전체 화면 카드 |
 | 컨트롤러 배열 | Xbox ↔ Nintendo | Gamepad 설정 |
 | 주사율 | 60 Hz ↔ 120 Hz | 디스플레이 설정 |
 

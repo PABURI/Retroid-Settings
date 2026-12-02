@@ -49,13 +49,13 @@
     <string name="temperature">Temperature</string>
     <string name="reading_temps">Reading temperatures…</string>
     <string name="battery">Battery</string>
-    <string name="fan_auto_long">System auto</string>
+    <string name="fan_auto_long">System</string>
     <string name="fan_smooth">Smooth</string>
     <string name="fan_manual">Manual</string>
     <string name="fan">Fan</string>
     <string name="fan_system">System</string>
-    <string name="fan_target">Target temp</string>
-    <string name="fan_desc_auto">Device default control</string>
+    <string name="fan_target">Hold temp</string>
+    <string name="fan_desc_auto">System default control</string>
     <string name="fan_desc_smooth">50°C step 1 – 85°C step 8</string>
     <string name="fan_desc_manual">Fixed at the chosen step</string>
     <string name="fan_desc_target">Keeps near the target temperature</string>
@@ -92,7 +92,7 @@
     <string name="lock_date">Lock screen date up top</string>
     <string name="lock_date_desc">Shown in the top-left corner</string>
     <string name="after_root">Shown once root is connected</string>
-    <string name="density_default">Default</string>
+    <string name="density_default">System</string>
     <string name="density_tablet">Tablet</string>
     <string name="memory">Memory</string>
     <string name="details">Details</string>
@@ -102,7 +102,7 @@
     <string name="battery_led_desc" formatted="false">Green 80%+ · yellow 50%+ · orange 20%+ · red</string>
     <string name="controller">Controller</string>
     <string name="controller_desc">Check and calibrate buttons, sticks and triggers</string>
-    <string name="input_test">Input test</string>
+    <string name="input_test">Controller test</string>
     <string name="needs_debugging">Needs Wireless debugging and Rooted debugging</string>
     <string name="reconnect">Reconnect</string>
     <string name="pair_hint">Open Wireless debugging › \"Pair device with pairing code\", then enter the code in the notification</string>
@@ -126,11 +126,11 @@
     <string name="restore_action">Restore</string>
     <string name="led_off">Off</string>
     <string name="led_always">Always</string>
-    <string name="tdp_none">Max</string>
+    <string name="tdp_none">System</string>
     <string name="tdp_save">Low</string>
     <string name="tdp_balanced">Mid</string>
     <string name="tdp_perf">High</string>
-    <string name="tdp_custom">Custom</string>
+    <string name="tdp_custom">Manual</string>
     <string name="rs_not_connected">Not connected</string>
     <string name="rs_connecting">Connecting to Wireless debugging</string>
     <string name="rs_cant_connect">Can\'t reach Wireless debugging (check Wi-Fi and Wireless debugging)</string>
@@ -171,7 +171,7 @@
     <string name="density_line">%1$d dpi · %2$s</string>
     <string name="tablet_ui">Tablet UI</string>
     <string name="phone_ui">Phone UI</string>
-    <string name="density_default_n">" (default %1$d dpi)"</string>
+    <string name="density_default_n">" (system %1$d dpi)"</string>
     <string name="mem_used_of">/ %1$s in use</string>
     <string name="mem_avail">Available %1$s</string>
     <string name="mem_installed">" · installed %1$s (reserved %2$s)"</string>
@@ -187,4 +187,7 @@
     <string name="rot_auto_fix">Auto-rotate (fix)</string>
     <string name="rot_auto_fix_on">Auto-rotate (fix) on</string>
     <string name="rot_auto_fix_desc">The app reads the sensor and rotates · for when the system auto-rotate is 90° off</string>
+    <string name="safety_desc_on">Full fan speed above the set temperature</string>
+    <string name="safety_desc_off">The fan follows only the chosen mode · the system still lowers clocks when it gets hot</string>
+    <string name="target_temp">Target temp</string>
 </resources>

@@ -92,6 +92,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.TextAutoSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -338,6 +341,7 @@ private fun TempStat(label: String, c: Double) {
 private fun FanCard(prefs: Prefs) {
     val ctx = LocalContext.current
     var mode by remember { mutableStateOf(prefs.fanMode) }
+    var safety by remember { mutableStateOf(prefs.safetyOn) }
     SectionCard(Icons.Rounded.Air, tr(R.string.fan), anchor = "fan") {
         ConnectedChoice(
             options = listOf(FanMode.AUTO to tr(R.string.fan_system), FanMode.SMOOTH to tr(R.string.fan_smooth), FanMode.MANUAL to tr(R.string.fan_manual), FanMode.TARGET to tr(R.string.fan_target)),
@@ -361,9 +365,14 @@ private fun FanCard(prefs: Prefs) {
             LabeledSlider(tr(R.string.fan_step), prefs.fanLevel, 0..8, { "$it / 8" }) { prefs.fanLevel = it; applyControl(ctx) }
         }
         AnimatedVisibility(mode == FanMode.TARGET) {
-            LabeledSlider(tr(R.string.fan_target), prefs.targetTemp, 45..85, { "$it°C" }) { prefs.targetTemp = it; applyControl(ctx) }
+            LabeledSlider(tr(R.string.target_temp), prefs.targetTemp, 45..85, { "$it°C" }) { prefs.targetTemp = it; applyControl(ctx) }
         }
-        LabeledSlider(tr(R.string.safety_temp), prefs.safetyTemp, 70..95, { tr(R.string.safety_value, it) }) { prefs.safetyTemp = it; applyControl(ctx) }
+        SwitchRow(tr(R.string.safety_temp), if (safety) tr(R.string.safety_desc_on) else tr(R.string.safety_desc_off), safety) {
+            safety = it; prefs.safetyOn = it; applyControl(ctx)
+        }
+        AnimatedVisibility(safety) {
+            LabeledSlider(tr(R.string.safety_temp), prefs.safetyTemp, 70..95, { tr(R.string.safety_value, it) }) { prefs.safetyTemp = it; applyControl(ctx) }
+        }
     }
 }
 
@@ -743,12 +752,17 @@ private fun <T> ConnectedChoice(options: List<Pair<T, String>>, selected: T, onS
                 checked = value == selected,
                 onCheckedChange = { onSelect(value) },
                 modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 6.dp),
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
-            ) { Text(label, maxLines = 1) }
+            ) {
+                // Long labels shrink to fit instead of being cut off.
+                Text(label, maxLines = 1, softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp))
+            }
         }
     }
 }

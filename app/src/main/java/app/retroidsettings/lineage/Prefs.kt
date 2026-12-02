@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 enum class FanMode { AUTO, SMOOTH, MANUAL, TARGET }
 enum class BatteryLed(private val labelRes: Int) {
-    OFF(R.string.led_off), ALWAYS(R.string.led_always), CHARGING(R.string.bat_charging);
+    OFF(R.string.led_off), CHARGING(R.string.bat_charging), ALWAYS(R.string.led_always);
     val label get() = tr(labelRes)
 }
 enum class TdpProfile(private val labelRes: Int, val cpuPct: Int, val gpuPct: Int) {
@@ -29,6 +29,10 @@ class Prefs(context: Context) {
     var targetTemp: Int
         get() = p.getInt("target_temp", 65)
         set(v) = p.edit().putInt("target_temp", v).apply()
+    /** Full fan speed above [safetyTemp]. Off: the fan follows only the chosen mode. */
+    var safetyOn: Boolean
+        get() = p.getBoolean("safety_on", false)
+        set(v) = p.edit().putBoolean("safety_on", v).apply()
     var safetyTemp: Int
         get() = p.getInt("safety_temp", 85)
         set(v) = p.edit().putInt("safety_temp", v).apply()

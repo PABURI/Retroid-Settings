@@ -111,7 +111,7 @@ class RotationTile : BaseTile() {
         ScreenTools.ROT_AUTO_FIX -> tr(R.string.rot_auto_fix)
         ScreenTools.ROT_PORTRAIT -> tr(R.string.portrait)
         ScreenTools.ROT_PORTRAIT_REV -> tr(R.string.portrait_rev)
-        else -> tr(R.string.landscape)
+        else -> tr(R.string.lock_landscape)
     }
     private fun current(): Int = when {
         RotationService.running -> ScreenTools.ROT_AUTO_FIX

@@ -6,7 +6,7 @@
 #
 # The app talks to it through two files in its own files directory:
 #   hs.conf  settings, re-read whenever the file changes:
-#            MODE (AUTO|SMOOTH|MANUAL|TARGET) LEVEL TARGET SAFETY SMOOTH CPU_PCT GPU_PCT REASSERT
+#            MODE (AUTO|SMOOTH|MANUAL|TARGET) LEVEL TARGET SAFETY SAFETYON SMOOTH CPU_PCT GPU_PCT REASSERT
 #            AUTOAPPS EXCLUDE SELF COMPAT
 #   hs.cmd   one-shot root commands; picked up within 0.2 s, run, then deleted
 # and the daemon touches hs.alive every 2 s so the app knows it is running.
@@ -22,7 +22,7 @@ KNOWN=/data/local/tmp/hs_known_apps
 echo $$ > /data/local/tmp/hs_daemon.pid
 
 # ---- defaults, then the app's settings ------------------------------------------------------
-MODE=SMOOTH; LEVEL=4; TARGET=65; SAFETY=85; SMOOTH=3; CPU_PCT=100; GPU_PCT=100; REASSERT=0
+MODE=SMOOTH; LEVEL=4; TARGET=65; SAFETY=85; SAFETYON=0; SMOOTH=3; CPU_PCT=100; GPU_PCT=100; REASSERT=0
 AUTOAPPS=1; EXCLUDE=""; SELF=app.retroidsettings.lineage; COMPAT=""
 SLEEPSAVE=1                      # screen off: fan off (our modes) and CPU/GPU capped at 50 %
 BATLED=0                         # stick LEDs show the battery level: 0 off, 1 always, 2 while plugged in
@@ -220,7 +220,7 @@ while true; do
 
   # ---- safety, then rate limiting ----
   if [ "$raw" -ge $((SAFETY + 8)) ]; then hotfor=$((hotfor + 1)); else hotfor=0; fi
-  if [ "$c" -ge "$SAFETY" ] || [ "$hotfor" -ge 2 ]; then
+  if [ "$SAFETYON" = "1" ] && { [ "$c" -ge "$SAFETY" ] || [ "$hotfor" -ge 2 ]; }; then
     out=$FANMAX; lowfor=0
   elif [ "$want" -ge 0 ]; then
     if [ "$MODE" = "MANUAL" ] || [ "$out" -lt 0 ]; then

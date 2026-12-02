@@ -80,11 +80,11 @@ class ControlService : Service() {
                 if (r != null) {
                     Status.reading = r
                     val m = Memory.live(this)
-                    val fanMode = mapOf(FanMode.AUTO to "Auto", FanMode.SMOOTH to "Smooth", FanMode.MANUAL to "Manual", FanMode.TARGET to "Target")[prefs.fanMode]
-                    val tdp = mapOf(TdpProfile.NONE to "Max", TdpProfile.SAVE to "Save", TdpProfile.BALANCED to "Balanced",
-                        TdpProfile.PERFORMANCE to "Perf", TdpProfile.CUSTOM to "Custom")[prefs.tdp]
-                    update("CPU ${r.cpuC.toInt()}° GPU ${r.gpuC.toInt()}° · Fan ${r.fanLevel} $fanMode · TDP $tdp · " +
-                        "RAM %.1f/%.1fG".format(m.usedKb / 1048576.0, m.totalKb / 1048576.0), prefs)
+                    val fanMode = mapOf(FanMode.AUTO to "System", FanMode.SMOOTH to "Smooth", FanMode.MANUAL to "Manual", FanMode.TARGET to "Hold")[prefs.fanMode]
+                    val tdp = mapOf(TdpProfile.NONE to "System", TdpProfile.SAVE to "Save", TdpProfile.BALANCED to "Balanced",
+                        TdpProfile.PERFORMANCE to "Perf", TdpProfile.CUSTOM to "Manual")[prefs.tdp]
+                    update("CPU ${r.cpuC.toInt()}° GPU ${r.gpuC.toInt()}° · Fan ${r.fanLevel} · RAM %.1fG".format(m.usedKb / 1048576.0),
+                        prefs, "Fan $fanMode · TDP $tdp · RAM %.1f / %.1f GB".format(m.usedKb / 1048576.0, m.totalKb / 1048576.0))
                 }
                 sleep(3_000)
             }
@@ -100,20 +100,22 @@ class ControlService : Service() {
 
     private fun sleep(ms: Long) { try { Thread.sleep(ms) } catch (_: InterruptedException) { stop = true } }
 
-    private fun buildNotification(text: String, visible: Boolean): Notification {
+    /** Collapsed: [text] as the title, one line. Expanded: [detail] below it. */
+    private fun buildNotification(text: String, visible: Boolean, detail: String? = null): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, if (visible) App.CH_SERVICE else App.CH_QUIET)
             .setSmallIcon(R.drawable.ic_stat_fan)
-            .setContentTitle("Retroid Settings")
-            .setContentText(text)
+            .setContentTitle(text)
+            .setShowWhen(false)
+            .apply { if (detail != null) style = Notification.BigTextStyle().bigText(detail) }
             .setOngoing(visible)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .build()
     }
 
-    private fun update(text: String, prefs: Prefs) {
-        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(text, prefs.showNotification))
+    private fun update(text: String, prefs: Prefs, detail: String? = null) {
+        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(text, prefs.showNotification, detail))
     }
 
     companion object {
