@@ -6,7 +6,7 @@
 #
 # The app talks to it through two files in its own files directory:
 #   hs.conf  settings, re-read whenever the file changes:
-#            MODE (AUTO|SMOOTH|MANUAL|TARGET) LEVEL TARGET SAFETY SAFETYON SMOOTH CPU_PCT GPU_PCT REASSERT
+#            MODE (AUTO|SYSTEM|QUIET|MANUAL|TARGET) LEVEL TARGET SAFETY SAFETYON QOFF SMOOTH CPU_PCT GPU_PCT REASSERT
 #            AUTOAPPS EXCLUDE SELF COMPAT
 #   hs.cmd   one-shot root commands; picked up within 0.2 s, run, then deleted
 # and the daemon touches hs.alive every 2 s so the app knows it is running.
@@ -22,7 +22,7 @@ KNOWN=/data/local/tmp/hs_known_apps
 echo $$ > /data/local/tmp/hs_daemon.pid
 
 # ---- defaults, then the app's settings ------------------------------------------------------
-MODE=SMOOTH; LEVEL=4; TARGET=65; SAFETY=85; SAFETYON=0; SMOOTH=3; CPU_PCT=100; GPU_PCT=100; REASSERT=0
+MODE=SYSTEM; LEVEL=4; TARGET=65; SAFETY=85; SAFETYON=0; QOFF=2; SMOOTH=3; CPU_PCT=100; GPU_PCT=100; REASSERT=0
 AUTOAPPS=1; EXCLUDE=""; SELF=app.retroidsettings.lineage; COMPAT=""
 SLEEPSAVE=1                      # screen off: fan off (our modes) and CPU/GPU capped at 50 %
 BATLED=0                         # stick LEDs show the battery level: 0 off, 1 always, 2 while plugged in
@@ -134,6 +134,34 @@ sleep_limits() {
 # The kernel moves the fan on its own fan-only trip points (43-85 C) on every short spike. In our
 # modes those trips are moved out of reach (throttling trips are separate and untouched); in AUTO the
 # saved originals are put back. A reboot restores them anyway.
+fan_trip_pairs() {               # path:temp of every trip point bound to the fan
+  for z in /sys/class/thermal/thermal_zone*; do
+    for c in "$z"/cdev[0-9]*; do
+      [ -L "$c" ] || continue
+      [ "$(cat "$(readlink -f "$c")/type" 2>/dev/null)" = "pwm-fan" ] || continue
+      tp=$(cat "${c}_trip_point" 2>/dev/null) || continue
+      echo "$z/trip_point_${tp}_temp:$(cat "$z/trip_point_${tp}_temp")"
+    done
+  done
+}
+
+# The system's own fan curve: one fan step per CPU/GPU fan trip crossed (50 C -> 1 ... 85 C -> 8 on the
+# RP6). SYSTEM follows it with smoothing, QUIET runs QOFF steps below it. Taken from the saved originals
+# when our modes have already moved the live trips away.
+sys_curve_init() {
+  if [ -f "$TRIPS" ]; then src=$(cat "$TRIPS"); else src=$(fan_trip_pairs); fi
+  list=""
+  for pair in $src; do
+    t=${pair##*:}; zp=${pair%:*}
+    case "$(cat "${zp%/trip_point_*}/type" 2>/dev/null)" in cpu-*|cpuss*|gpuss*) ;; *) continue ;; esac
+    case "$t" in ''|*[!0-9]*) continue ;; esac
+    [ "$t" -ge 125000 ] && continue
+    list="$list $t"
+  done
+  SYSTRIPS=$(for t in $list; do echo "$t"; done | sort -n -u | tr '\n' ' ')
+  [ -n "$(echo $SYSTRIPS)" ] || SYSTRIPS="50000 55000 60000 65000 70000 75000 80000 85000"
+}
+
 apply_trips() {
   if [ "$MODE" = "AUTO" ]; then
     if [ -f "$TRIPS" ]; then
@@ -143,14 +171,7 @@ apply_trips() {
     return
   fi
   if [ ! -f "$TRIPS" ]; then
-    for z in /sys/class/thermal/thermal_zone*; do
-      for c in "$z"/cdev[0-9]*; do
-        [ -L "$c" ] || continue
-        [ "$(cat "$(readlink -f "$c")/type" 2>/dev/null)" = "pwm-fan" ] || continue
-        tp=$(cat "${c}_trip_point" 2>/dev/null) || continue
-        echo "$z/trip_point_${tp}_temp:$(cat "$z/trip_point_${tp}_temp")" >> "$TRIPS.new"
-      done
-    done
+    fan_trip_pairs > "$TRIPS.new"
     mv "$TRIPS.new" "$TRIPS" 2>/dev/null
   fi
   while read -r pair; do echo 125000 > "${pair%:*}" 2>/dev/null; done < "$TRIPS"
@@ -171,8 +192,9 @@ load_conf() {
   ledlast=""
 }
 
+sys_curve_init
 load_conf
-n=0; avg=-1; out=-1; lowfor=0; hotfor=0
+n=0; avg=-1; out=-1; lowfor=0; upfor=0; hotfor=0
 
 while true; do
   # ---- temperature (moving average) ----
@@ -201,11 +223,11 @@ while true; do
 
   # ---- wanted fan level ----
   want=-1
+  syslvl=0; for t in $SYSTRIPS; do [ "$avg" -ge "$t" ] && syslvl=$((syslvl + 1)); done
   case "$MODE" in
     MANUAL) want=$LEVEL ;;
-    SMOOTH)
-      want=$(((c - 45) / 5)); [ "$c" -lt 45 ] && want=0     # 50 C -> 1 ... 85 C -> 8
-      ;;
+    SYSTEM) want=$syslvl ;;
+    QUIET) want=$((syslvl - QOFF)); [ "$want" -lt 0 ] && want=0 ;;
     TARGET)
       # deadband stepping: up while above target, down once below target - 3 C, hold in between
       [ "$out" -lt 0 ] && out=0
@@ -223,15 +245,18 @@ while true; do
   if [ "$SAFETYON" = "1" ] && { [ "$c" -ge "$SAFETY" ] || [ "$hotfor" -ge 2 ]; }; then
     out=$FANMAX; lowfor=0
   elif [ "$want" -ge 0 ]; then
-    if [ "$MODE" = "MANUAL" ] || [ "$out" -lt 0 ]; then
+    # SMOOTH=0 (off): no averaging above and the fan goes straight to the wanted step
+    if [ "$MODE" = "MANUAL" ] || [ "$SMOOTH" = "0" ] || [ "$out" -lt 0 ]; then
       out=$want; lowfor=0
     elif [ "$want" -gt "$out" ]; then
-      out=$((out + 1)); lowfor=0                 # up one step per tick
+      lowfor=0; upfor=$((upfor + 1))
+      # up one step per tick (QUIET: every second tick)
+      if [ "$MODE" != "QUIET" ] || [ "$upfor" -ge 2 ]; then out=$((out + 1)); upfor=0; fi
     elif [ "$want" -lt "$out" ]; then
-      lowfor=$((lowfor + 1))                     # down only after it stays lower for a while
+      upfor=0; lowfor=$((lowfor + 1))            # down only after it stays lower for a while
       if [ "$lowfor" -ge "$SMOOTH" ]; then out=$((out - 1)); lowfor=0; fi
     else
-      lowfor=0
+      lowfor=0; upfor=0
     fi
   else
     out=-1                                       # AUTO: the system drives the fan

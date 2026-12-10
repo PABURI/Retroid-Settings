@@ -34,26 +34,21 @@ object ScreenTools {
 
     /** The system's own auto-rotate. */
     const val ROT_AUTO = -1
-    /** Auto-rotate done by [RotationService], for when the system's auto-rotate is 90° off. */
-    const val ROT_AUTO_FIX = -2
     const val ROT_LANDSCAPE = 0
     const val ROT_PORTRAIT = 1
     const val ROT_PORTRAIT_REV = 3
 
     /**
-     * Root command for a rotation mode: ROT_AUTO hands rotation to the system, ROT_AUTO_FIX starts
-     * [RotationService], and the others fix that rotation (apps' rotation requests ignored).
+     * Root command for a rotation mode: ROT_AUTO hands rotation to the system, the others fix that
+     * rotation (apps' rotation requests ignored).
      */
     fun rotationCommand(mode: Int): String {
-        val stop = "am stopservice -n $ROT_SERVICE"
         val fixed = "wm fixed-to-user-rotation enabled; wm set-ignore-orientation-request true; settings put system accelerometer_rotation 0"
         return when (mode) {
-            ROT_AUTO -> "$stop; wm fixed-to-user-rotation default; wm set-ignore-orientation-request false; wm user-rotation free; settings put system accelerometer_rotation 1"
-            ROT_AUTO_FIX -> "$fixed; am start-foreground-service -n $ROT_SERVICE"
-            else -> "$stop; $fixed; wm user-rotation lock $mode"
+            ROT_AUTO -> "wm fixed-to-user-rotation default; wm set-ignore-orientation-request false; wm user-rotation free; settings put system accelerometer_rotation 1"
+            else -> "$fixed; wm user-rotation lock $mode"
         }
     }
-    private const val ROT_SERVICE = "app.retroidsettings.lineage/.RotationService"
 
     /** Makes the hidden "Full screen" choice appear in Settings > Apps > Aspect ratio (resets on reboot). */
     fun enableFullscreenOption(ctx: Context): Boolean {
@@ -134,12 +129,13 @@ object ScreenTools {
             "G=/sys/class/kgsl/kgsl-3d0; m=0; for f in ${'$'}(cat ${'$'}G/gpu_available_frequencies); do [ ${'$'}f -gt ${'$'}m ] && m=${'$'}f; done; [ ${'$'}m -gt 0 ] && { echo ${'$'}m > ${'$'}G/max_gpuclk; echo ${'$'}m > ${'$'}G/devfreq/max_freq; }",
             "sh ${Daemon.tools(ctx)} stock_led",
             "v=${'$'}(sh ${Daemon.tools(ctx)} calib_stock); [ -n \"${'$'}v\" ] && echo ${'$'}v > /sys/class/moorechip-joystick/joystick/calibration",
-            "am stopservice -n $ROT_SERVICE; wm fixed-to-user-rotation default; wm set-ignore-orientation-request false; wm user-rotation free",
+            "wm fixed-to-user-rotation default; wm set-ignore-orientation-request false; wm user-rotation free",
             "cmd overlay disable com.android.shell:RP6AspectSettings; cmd overlay disable com.android.shell:RP6AspectFullscreen",
             "device_config delete window_manager enable_app_compat_aspect_ratio_user_settings; device_config delete window_manager enable_app_compat_user_aspect_ratio_fullscreen; wm reset-letterbox-style",
             "for a in ${apps.joinToString(" ")}; do am compat reset-all --no-kill ${'$'}a; done",
             "CLASSPATH=$apk app_process /system/bin app.retroidsettings.lineage.RootHelper aspect $ASPECT_UNSET ${apps.joinToString(" ")}",
             "wm density reset",
+            "settings delete global ${RootShell.ADB_AUTH_TIME}",
             "rm -f /data/local/tmp/hs_*",
             "cmd overlay disable --user 0 com.android.shell:RP6DateTest; cmd overlay disable --user 0 com.android.shell:RP6DateHorizontalTest; pkill -f com.android.systemui"
         ).joinToString("\n") { "($it) >/dev/null 2>&1" } + "\necho DONE"

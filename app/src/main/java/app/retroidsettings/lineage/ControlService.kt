@@ -68,6 +68,8 @@ class ControlService : Service() {
                         Status.note = if (Status.daemonRunning) tr(R.string.daemon_running) else tr(R.string.daemon_failed)
                     } else {
                         Status.note = RootShell.state
+                        // Approval gone: the pairing notification is up; pairing restarts this service.
+                        if (RootShell.needsPairing) break
                         // Right after boot Wi-Fi may not be up yet: keep trying for up to 3 minutes.
                         if (System.currentTimeMillis() - started > 180_000) break
                         update("Waiting for Wi-Fi / wireless debugging…", prefs)
@@ -80,7 +82,7 @@ class ControlService : Service() {
                 if (r != null) {
                     Status.reading = r
                     val m = Memory.live(this)
-                    val fanMode = mapOf(FanMode.AUTO to "System", FanMode.SMOOTH to "Smooth", FanMode.MANUAL to "Manual", FanMode.TARGET to "Hold")[prefs.fanMode]
+                    val fanMode = mapOf(FanMode.AUTO to "System", FanMode.QUIET to "Quiet", FanMode.TARGET to "Hold", FanMode.MANUAL to "Manual")[prefs.fanMode]
                     val tdp = mapOf(TdpProfile.NONE to "System", TdpProfile.SAVE to "Save", TdpProfile.BALANCED to "Balanced",
                         TdpProfile.PERFORMANCE to "Perf", TdpProfile.CUSTOM to "Manual")[prefs.tdp]
                     update("CPU ${r.cpuC.toInt()}° GPU ${r.gpuC.toInt()}° · Fan ${r.fanLevel} · RAM %.1fG".format(m.usedKb / 1048576.0),
@@ -123,10 +125,11 @@ class ControlService : Service() {
         const val ACTION_SETUP = "app.retroidsettings.lineage.SETUP"
 
         /** setup = reconnect, re-apply screen tools and restart the daemon. */
-        fun start(ctx: Context, setup: Boolean = false) {
+        /** False when Android refused it (a background start without an exemption). */
+        fun start(ctx: Context, setup: Boolean = false): Boolean {
             val i = Intent(ctx, ControlService::class.java)
             if (setup) i.action = ACTION_SETUP
-            try { ctx.startForegroundService(i) } catch (e: Exception) { Log.w("ControlService", "start failed", e) }
+            return try { ctx.startForegroundService(i); true } catch (e: Exception) { Log.w("ControlService", "start failed", e); false }
         }
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, ControlService::class.java))
     }

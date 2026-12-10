@@ -28,6 +28,9 @@ object RootShell {
         private set
     @Volatile var needsPairing: Boolean = false
         private set
+    /** Connected, but adbd refused to restart as root ("Rooted debugging" is off). */
+    @Volatile var rootDenied: Boolean = false
+        private set
 
     /** Turns Wireless debugging on if the app was granted WRITE_SECURE_SETTINGS. */
     fun enableWirelessDebugging(ctx: Context): Boolean {
@@ -58,14 +61,14 @@ object RootShell {
             }
             needsPairing = false
             if (rawExec(m, "id -u").trim() == "0") {
-                isRoot = true; state = tr(R.string.st_root); selfGrant(ctx, m); return true
+                isRoot = true; state = tr(R.string.st_root); onRoot(ctx, m); return true
             }
             state = tr(R.string.rs_switching)
             // adbd answers and then restarts, which can leave the stream hanging: read with a time limit.
             val reply = try { readAll(m.openStream("root:"), 4_000) } catch (e: Exception) { "" }
             Log.i(TAG, "root: reply=$reply")
             if (reply.contains("cannot", true) || reply.contains("disabled", true)) {
-                isRoot = false
+                isRoot = false; rootDenied = true
                 state = tr(R.string.rs_root_denied)
                 return false
             }
@@ -79,9 +82,11 @@ object RootShell {
             val uid = rawExec(m, "id -u").trim()
             isRoot = uid == "0"
             state = if (isRoot) tr(R.string.st_root) else tr(R.string.rs_not_root, uid)
-            if (isRoot) selfGrant(ctx, m)
+            if (isRoot) onRoot(ctx, m)
             isRoot
         } catch (e: AdbPairingRequiredException) {
+            // The approval is gone (e.g. revoked after 7 days without a connection): ask once for a new code.
+            if (!needsPairing) try { PairReceiver.showPairPrompt(ctx, lost = Prefs(ctx).pairedOnce) } catch (_: Exception) {}
             needsPairing = true; isRoot = false
             state = tr(R.string.rs_needs_pairing)
             false
@@ -92,6 +97,12 @@ object RootShell {
             try { m.disconnect() } catch (_: Exception) {}
             false
         }
+    }
+
+    private fun onRoot(ctx: Context, m: AdbManager) {
+        rootDenied = false
+        Prefs(ctx).pairedOnce = true
+        selfGrant(ctx, m); keepAuth(ctx, m)
     }
 
     /**
@@ -108,6 +119,29 @@ object RootShell {
             Log.w(TAG, "self grant failed", e)
         }
     }
+
+    /**
+     * Android revokes a wireless debugging approval that has not been used for 7 days
+     * (adb_allowed_connection_time). The daemon runs without adb, so the app may not connect for that
+     * long: turn the timeout off ("Disable adb authorization timeout" in developer options).
+     */
+    private fun keepAuth(ctx: Context, m: AdbManager) {
+        if (!Prefs(ctx).keepAdbAuth) return
+        try {
+            if (Settings.Global.getLong(ctx.contentResolver, ADB_AUTH_TIME, -1L) != 0L) rawExec(m, "settings put global $ADB_AUTH_TIME 0")
+        } catch (e: Exception) {
+            Log.w(TAG, "keep adb approval failed", e)
+        }
+    }
+
+    /** Puts the 7-day approval timeout back to Android's default. */
+    fun releaseAuth(ctx: Context) {
+        if (exec(ctx, "settings delete global $ADB_AUTH_TIME") == null) {
+            try { Settings.Global.putString(ctx.contentResolver, ADB_AUTH_TIME, null) } catch (_: Exception) {}
+        }
+    }
+
+    const val ADB_AUTH_TIME = "adb_allowed_connection_time"
 
     private fun connect(ctx: Context): Boolean {
         val m = AdbManager.get(ctx)

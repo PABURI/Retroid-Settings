@@ -49,6 +49,8 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -189,7 +191,9 @@ private fun MainScreen(prefs: Prefs) {
                 if (MainActivity.visible) {
                     // Readings come from the daemon's status file; adb is only needed for the rest.
                     Hardware.read(ctx)?.let { Status.reading = it }
-                    if (RootShell.ensure(ctx) && !daemonChecked) {
+                    // Not paired: retry every 30 s instead of every 2 s until a new code is entered.
+                    val tryNow = !RootShell.needsPairing || tick % 15 == 0
+                    if (tryNow && RootShell.ensure(ctx) && !daemonChecked) {
                         Status.daemonRunning = Daemon.ensureCurrent(ctx)   // restarts only for a new script
                         Battery.loadCapacity(ctx)
                         daemonChecked = true
@@ -205,10 +209,11 @@ private fun MainScreen(prefs: Prefs) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.safeDrawingPadding().padding(horizontal = 24.dp)) {
             Header(prefs, tick)
+            SetupCard(prefs, tick)
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TemperatureCard(prefs, tick); TdpCard(prefs, tick); MemoryCard(tick); FanCard(prefs); BatteryCard(tick)
+                        TemperatureCard(prefs, tick); TdpCard(prefs, tick); FanCard(prefs); MemoryCard(tick); BatteryCard(tick)
                         Spacer(Modifier.height(24.dp))
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -217,7 +222,7 @@ private fun MainScreen(prefs: Prefs) {
                 }
             } else {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TemperatureCard(prefs, tick); TdpCard(prefs, tick); MemoryCard(tick); FanCard(prefs); BatteryCard(tick); ControllerCard(); DensityCard(); FullscreenCard(prefs)
+                    TemperatureCard(prefs, tick); TdpCard(prefs, tick); FanCard(prefs); MemoryCard(tick); BatteryCard(tick); ControllerCard(); DensityCard(); FullscreenCard(prefs)
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -241,6 +246,61 @@ private fun Header(prefs: Prefs, tick: Int) {
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { ConnectionPanel(prefs, tick) } },
             confirmButton = { TextButton(onClick = { showConnection = false }) { Text(tr(R.string.close)) } }
         )
+    }
+}
+
+@Composable
+private fun SetupCard(prefs: Prefs, tick: Int) {
+    @Suppress("UNUSED_EXPRESSION") tick
+    val ctx = LocalContext.current
+    if (!Setup.needed(ctx, prefs)) return
+    val step = Setup.step(ctx)
+    val at = when (step) { Setup.Step.DEV -> 0; Setup.Step.WIRELESS, Setup.Step.ROOT -> 1; else -> 2 }
+    val steps = listOf(
+        tr(R.string.setup_s1) to tr(R.string.setup_s1_desc),
+        tr(R.string.setup_s2) to (if (step == Setup.Step.ROOT) tr(R.string.setup_root_off) else tr(R.string.setup_s2_desc)),
+        tr(R.string.setup_s3) to tr(R.string.setup_s3_desc),
+    )
+    Card(
+        Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tr(if (prefs.pairedOnce) R.string.setup_title_again else R.string.setup_title),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.setup_desc), style = MaterialTheme.typography.bodyMedium)
+            steps.forEachIndexed { i, (title, desc) ->
+                val done = i < at
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (done) Icon(Icons.Rounded.CheckCircle, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                    else Surface(Modifier.size(28.dp), shape = CircleShape,
+                        color = if (i == at) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("${i + 1}", style = MaterialTheme.typography.labelLarge,
+                                color = if (i == at) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (i == at) FontWeight.SemiBold else FontWeight.Normal)
+                        if (i == at) Text(desc, style = MaterialTheme.typography.bodyMedium,
+                            color = if (step == Setup.Step.ROOT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { Setup.open(ctx, step) }) {
+                    Text(tr(when (step) {
+                        Setup.Step.DEV -> R.string.setup_b1
+                        Setup.Step.WIRELESS, Setup.Step.ROOT -> R.string.setup_b2
+                        else -> R.string.setup_b3
+                    }))
+                }
+                if (step == Setup.Step.DEV) TextButton(onClick = { Setup.skipDev(ctx) }) { Text(tr(R.string.setup_dev_already)) }
+            }
+        }
     }
 }
 
@@ -314,9 +374,9 @@ private fun TemperatureCard(prefs: Prefs, tick: Int) {
             val max = Hardware.fanMax.coerceAtLeast(1)
             val who = when (prefs.fanMode) {
                 FanMode.AUTO -> tr(R.string.fan_auto_long)
-                FanMode.SMOOTH -> tr(R.string.fan_smooth)
-                FanMode.MANUAL -> tr(R.string.fan_manual)
+                FanMode.QUIET -> tr(R.string.fan_quiet)
                 FanMode.TARGET -> tr(R.string.fan_keep, prefs.targetTemp)
+                FanMode.MANUAL -> tr(R.string.fan_manual)
             }
             Text(tr(R.string.fan_status, level, max, who), style = MaterialTheme.typography.titleMedium)
             LinearWavyProgressIndicator(progress = { level / max.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -342,30 +402,46 @@ private fun FanCard(prefs: Prefs) {
     val ctx = LocalContext.current
     var mode by remember { mutableStateOf(prefs.fanMode) }
     var safety by remember { mutableStateOf(prefs.safetyOn) }
+    var sysSmooth by remember { mutableStateOf(prefs.systemSmooth) }
+    var quietOff by remember { mutableStateOf(prefs.quietOffset) }
+    var smooth by remember { mutableStateOf(prefs.smoothness) }
+    val smoothNames = listOf(tr(R.string.sm1), tr(R.string.sm2), tr(R.string.sm3), tr(R.string.sm4), tr(R.string.sm5))
     SectionCard(Icons.Rounded.Air, tr(R.string.fan), anchor = "fan") {
         ConnectedChoice(
-            options = listOf(FanMode.AUTO to tr(R.string.fan_system), FanMode.SMOOTH to tr(R.string.fan_smooth), FanMode.MANUAL to tr(R.string.fan_manual), FanMode.TARGET to tr(R.string.fan_target)),
+            options = listOf(FanMode.AUTO to tr(R.string.fan_system), FanMode.QUIET to tr(R.string.fan_quiet), FanMode.TARGET to tr(R.string.fan_target), FanMode.MANUAL to tr(R.string.fan_manual)),
             selected = mode
         ) { mode = it; prefs.fanMode = it; applyControl(ctx) }
         Text(
             when (mode) {
-                FanMode.AUTO -> tr(R.string.fan_desc_auto)
-                FanMode.SMOOTH -> tr(R.string.fan_desc_smooth)
-                FanMode.MANUAL -> tr(R.string.fan_desc_manual)
+                FanMode.AUTO -> if (sysSmooth == 0) tr(R.string.fan_desc_auto) else tr(R.string.fan_desc_system_smooth)
+                FanMode.QUIET -> tr(if (smooth == 0) R.string.fan_desc_quiet_fast else R.string.fan_desc_quiet, quietOff)
                 FanMode.TARGET -> tr(R.string.fan_desc_target)
+                FanMode.MANUAL -> tr(R.string.fan_desc_manual)
             },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        AnimatedVisibility(mode == FanMode.SMOOTH || mode == FanMode.TARGET) {
-            LabeledSlider(tr(R.string.smoothness), prefs.smoothness, 1..5, {
-                listOf(tr(R.string.sm1), tr(R.string.sm2), tr(R.string.sm3), tr(R.string.sm4), tr(R.string.sm5))[it - 1]
-            }) { prefs.smoothness = it; applyControl(ctx) }
+        AnimatedVisibility(mode == FanMode.AUTO) {
+            // 0 = off: the kernel drives the fan exactly as without this app
+            LabeledSlider(tr(R.string.smoothness), sysSmooth, 0..5, { if (it == 0) tr(R.string.sm0) else smoothNames[it - 1] }) {
+                sysSmooth = it; prefs.systemSmooth = it; applyControl(ctx)
+            }
         }
-        AnimatedVisibility(mode == FanMode.MANUAL) {
-            LabeledSlider(tr(R.string.fan_step), prefs.fanLevel, 0..8, { "$it / 8" }) { prefs.fanLevel = it; applyControl(ctx) }
+        AnimatedVisibility(mode == FanMode.QUIET) {
+            LabeledSlider(tr(R.string.quiet_offset), quietOff, 1..4, { tr(R.string.quiet_offset_value, it) }) {
+                quietOff = it; prefs.quietOffset = it; applyControl(ctx)
+            }
         }
         AnimatedVisibility(mode == FanMode.TARGET) {
             LabeledSlider(tr(R.string.target_temp), prefs.targetTemp, 45..85, { "$it°C" }) { prefs.targetTemp = it; applyControl(ctx) }
+        }
+        AnimatedVisibility(mode == FanMode.QUIET || mode == FanMode.TARGET) {
+            // 0 = off: no averaging, the fan goes straight to the wanted step (same scale as System)
+            LabeledSlider(tr(R.string.smoothness), smooth, 0..5, { if (it == 0) tr(R.string.sm0) else smoothNames[it - 1] }) {
+                smooth = it; prefs.smoothness = it; applyControl(ctx)
+            }
+        }
+        AnimatedVisibility(mode == FanMode.MANUAL) {
+            LabeledSlider(tr(R.string.fan_step), prefs.fanLevel, 0..8, { "$it / 8" }) { prefs.fanLevel = it; applyControl(ctx) }
         }
         SwitchRow(tr(R.string.safety_temp), if (safety) tr(R.string.safety_desc_on) else tr(R.string.safety_desc_off), safety) {
             safety = it; prefs.safetyOn = it; applyControl(ctx)
@@ -451,19 +527,17 @@ private fun FullscreenCard(prefs: Prefs) {
 
     SectionCard(Icons.Rounded.Fullscreen, tr(R.string.fullscreen), anchor = "fullscreen") {
         SubHeader(tr(R.string.rotation))
-        ConnectedChoice(options = listOf(ScreenTools.ROT_LANDSCAPE to tr(R.string.lock_landscape),
-            ScreenTools.ROT_AUTO to tr(R.string.rot_auto), ScreenTools.ROT_AUTO_FIX to tr(R.string.rot_auto_fix)), selected = rot) {
+        ConnectedChoice(options = listOf(ScreenTools.ROT_AUTO to tr(R.string.rot_auto),
+            ScreenTools.ROT_LANDSCAPE to tr(R.string.lock_landscape)), selected = rot) {
             rot = it; prefs.rotationMode = it
             val done = when (it) {
                 ScreenTools.ROT_AUTO -> tr(R.string.rot_auto_on)
-                ScreenTools.ROT_AUTO_FIX -> tr(R.string.rot_auto_fix_on)
                 else -> tr(R.string.lock_landscape_on)
             }
             run(done) { ScreenTools.setRotation(ctx, it) }
         }
         Text(when (rot) {
                 ScreenTools.ROT_AUTO -> tr(R.string.rot_auto_desc)
-                ScreenTools.ROT_AUTO_FIX -> tr(R.string.rot_auto_fix_desc)
                 else -> tr(R.string.lock_landscape_desc)
             },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -664,6 +738,7 @@ private fun ConnectionPanel(prefs: Prefs, tick: Int) {
     var boot by remember { mutableStateOf(prefs.startOnBoot) }
     var notif by remember { mutableStateOf(prefs.showNotification) }
     var wifiOff by remember { mutableStateOf(prefs.wirelessAutoOff) }
+    var keepAuth by remember { mutableStateOf(prefs.keepAdbAuth) }
     var confirmRestore by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -675,7 +750,7 @@ private fun ConnectionPanel(prefs: Prefs, tick: Int) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = { ControlService.start(ctx, setup = true) }) { Text(tr(R.string.reconnect)) }
             OutlinedButton(onClick = {
-                PairReceiver.showPairPrompt(ctx); openDeveloperOptions(ctx)
+                PairReceiver.showPairPrompt(ctx); Setup.openWirelessDebugging(ctx)
                 Toast.makeText(ctx, tr(R.string.pair_hint), Toast.LENGTH_LONG).show()
             }) { Text(tr(R.string.pair)) }
             TextButton(onClick = { openDeveloperOptions(ctx) }) {
@@ -705,6 +780,11 @@ private fun ConnectionPanel(prefs: Prefs, tick: Int) {
         }
         SwitchRow(tr(R.string.wifi_auto_off), tr(R.string.wifi_auto_off_desc), wifiOff) {
             wifiOff = it; prefs.wirelessAutoOff = it
+        }
+        SwitchRow(tr(R.string.keep_auth), tr(R.string.keep_auth_desc), keepAuth) {
+            keepAuth = it; prefs.keepAdbAuth = it
+            // On: applied on the next root connection. Off: back to Android's 7-day default.
+            if (it) ControlService.start(ctx, setup = true) else Thread { RootShell.releaseAuth(ctx.applicationContext) }.start()
         }
         HorizontalDivider()
         SubHeader(tr(R.string.language))
@@ -803,9 +883,10 @@ private fun SubHeader(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 }
 
-private fun openDeveloperOptions(ctx: Context) {
+internal fun openDeveloperOptions(ctx: Context) {
     val tries = listOf(
-        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+        // ":settings:fragment_args_key" scrolls to and highlights Wireless debugging
+        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless"),
         Intent().setComponent(ComponentName("com.android.settings", "com.android.settings.Settings"))
     )
     for (i in tries) { try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: Exception) {} }

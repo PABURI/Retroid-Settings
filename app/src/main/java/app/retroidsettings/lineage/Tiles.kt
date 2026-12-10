@@ -66,7 +66,7 @@ class TdpTile : BaseTile() {
 }
 
 class FanTile : BaseTile() {
-    private val names = mapOf(FanMode.AUTO to tr(R.string.fan_system), FanMode.SMOOTH to tr(R.string.fan_smooth), FanMode.MANUAL to tr(R.string.fan_manual), FanMode.TARGET to tr(R.string.fan_target))
+    private val names = mapOf(FanMode.AUTO to tr(R.string.fan_system), FanMode.QUIET to tr(R.string.fan_quiet), FanMode.TARGET to tr(R.string.fan_target), FanMode.MANUAL to tr(R.string.fan_manual))
     override fun label() = tr(R.string.fan)
     override fun subtitle() = names[prefs.fanMode] ?: ""
     override fun active() = prefs.fanMode != FanMode.AUTO
@@ -101,26 +101,23 @@ class DensityTile : BaseTile() {
     }
 }
 
-/** Fixed rotations only (no sensor): the RP6 orientation sensor is off by 90 degrees on this build. */
+/** Landscape lock, the system's auto-rotate, and the two fixed portrait rotations. */
 class RotationTile : BaseTile() {
-    private val cycle = listOf(ScreenTools.ROT_LANDSCAPE, ScreenTools.ROT_AUTO, ScreenTools.ROT_AUTO_FIX,
-        ScreenTools.ROT_PORTRAIT, ScreenTools.ROT_PORTRAIT_REV)
-    private val kept = setOf(ScreenTools.ROT_LANDSCAPE, ScreenTools.ROT_AUTO, ScreenTools.ROT_AUTO_FIX)
+    private val cycle = listOf(ScreenTools.ROT_AUTO, ScreenTools.ROT_LANDSCAPE, ScreenTools.ROT_PORTRAIT, ScreenTools.ROT_PORTRAIT_REV)
+    private val kept = setOf(ScreenTools.ROT_AUTO, ScreenTools.ROT_LANDSCAPE)
     private fun names(m: Int) = when (m) {
         ScreenTools.ROT_AUTO -> tr(R.string.rot_auto)
-        ScreenTools.ROT_AUTO_FIX -> tr(R.string.rot_auto_fix)
         ScreenTools.ROT_PORTRAIT -> tr(R.string.portrait)
         ScreenTools.ROT_PORTRAIT_REV -> tr(R.string.portrait_rev)
         else -> tr(R.string.lock_landscape)
     }
     private fun current(): Int = when {
-        RotationService.running -> ScreenTools.ROT_AUTO_FIX
         Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1 -> ScreenTools.ROT_AUTO
         else -> Settings.System.getInt(contentResolver, Settings.System.USER_ROTATION, 0).let { if (it in cycle) it else 0 }
     }
     override fun label() = tr(R.string.rotation)
     override fun subtitle() = names(current())
-    override fun active() = current() != ScreenTools.ROT_LANDSCAPE
+    override fun active() = current() != ScreenTools.ROT_AUTO
     override fun onTap(): (Context) -> Unit {
         val next = cycle[(cycle.indexOf(current()) + 1) % cycle.size]
         // Landscape and the two auto modes are kept (re-applied after boot); portrait is a one-off.

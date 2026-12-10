@@ -3,7 +3,8 @@ package app.retroidsettings.lineage
 import android.content.Context
 import android.content.SharedPreferences
 
-enum class FanMode { AUTO, SMOOTH, MANUAL, TARGET }
+/** Card and tile order. AUTO = System (smoothed by the daemon unless [Prefs.systemSmooth] is 0). */
+enum class FanMode { AUTO, QUIET, TARGET, MANUAL }
 enum class BatteryLed(private val labelRes: Int) {
     OFF(R.string.led_off), CHARGING(R.string.bat_charging), ALWAYS(R.string.led_always);
     val label get() = tr(labelRes)
@@ -21,7 +22,10 @@ class Prefs(context: Context) {
     private val p: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var fanMode: FanMode
-        get() = runCatching { FanMode.valueOf(p.getString("fan_mode", "SMOOTH")!!) }.getOrDefault(FanMode.SMOOTH)
+        get() = when (val s = p.getString("fan_mode", "AUTO")) {
+            "SMOOTH" -> FanMode.AUTO          // 0.1.x "Smooth" is now System with smoothing
+            else -> runCatching { FanMode.valueOf(s!!) }.getOrDefault(FanMode.AUTO)
+        }
         set(v) = p.edit().putString("fan_mode", v.name).apply()
     var fanLevel: Int
         get() = p.getInt("fan_level", 4)
@@ -37,7 +41,28 @@ class Prefs(context: Context) {
         get() = p.getInt("safety_temp", 85)
         set(v) = p.edit().putInt("safety_temp", v).apply()
 
-    /** 1..5: how calm the fan is (averaging window, wait before slowing down). */
+    /** System mode: 0 = the kernel drives the fan as is, 1..5 = the daemon follows the same curve, smoothed. */
+    /** Quiet mode: how many steps below the system curve (1..4). */
+    var quietOffset: Int
+        get() = p.getInt("quiet_offset", 2)
+        set(v) = p.edit().putInt("quiet_offset", v).apply()
+    var systemSmooth: Int
+        get() = p.getInt("system_smooth", smoothness.coerceAtLeast(1))
+        set(v) = p.edit().putInt("system_smooth", v).apply()
+
+    /** Keeps Android from revoking this app's wireless debugging approval after 7 days without a connection. */
+    /** Root was reached at least once: a later pairing request means the approval was lost. */
+    var pairedOnce: Boolean
+        get() = p.getBoolean("paired_once", false)
+        set(v) { if (v != pairedOnce) p.edit().putBoolean("paired_once", v).apply() }
+    var setupDevDone: Boolean
+        get() = p.getBoolean("setup_dev_done", false)
+        set(v) = p.edit().putBoolean("setup_dev_done", v).apply()
+    var keepAdbAuth: Boolean
+        get() = p.getBoolean("keep_adb_auth", true)
+        set(v) = p.edit().putBoolean("keep_adb_auth", v).apply()
+
+    /** Quiet / Hold temp, 1..5: how calm the fan is (averaging window, wait before slowing down). */
     var smoothness: Int
         get() = p.getInt("smoothness", 3)
         set(v) = p.edit().putInt("smoothness", v).apply()
@@ -60,12 +85,13 @@ class Prefs(context: Context) {
         get() = p.getInt("gpu_pct", 80)
         set(v) = p.edit().putInt("gpu_pct", v).apply()
 
-    /** Saved rotation: ScreenTools.ROT_LANDSCAPE, ROT_AUTO or ROT_AUTO_FIX (re-applied after boot). */
+    /** Saved rotation: ScreenTools.ROT_AUTO (default) or ROT_LANDSCAPE (re-applied after boot). */
     var rotationMode: Int
         get() = when {
-            p.contains("rotation_mode") -> p.getInt("rotation_mode", ScreenTools.ROT_LANDSCAPE)
-            !p.getBoolean("lock_landscape", true) -> ScreenTools.ROT_AUTO_FIX   // older "auto" setting
-            else -> ScreenTools.ROT_LANDSCAPE
+            // -2 was the app's own corrected auto-rotate, no longer needed since the system's works.
+            p.contains("rotation_mode") -> p.getInt("rotation_mode", ScreenTools.ROT_LANDSCAPE).let { if (it == -2) ScreenTools.ROT_AUTO else it }
+            p.getBoolean("lock_landscape", false) -> ScreenTools.ROT_LANDSCAPE   // older setting
+            else -> ScreenTools.ROT_AUTO
         }
         set(v) = p.edit().putInt("rotation_mode", v).remove("lock_landscape").apply()
     var fullscreenOption: Boolean
